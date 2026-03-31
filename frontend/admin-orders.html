@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Orders - Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</head>
+
+<body>
+    <div id="navbar-placeholder"></div>
+    <div class="container mt-5">
+        <h1>All Orders (Admin)</h1>
+        <table class="table table-hover" id="ordersTable">
+            <thead class="table-dark">
+                <tr>
+                    <th>Order ID</th>
+                    <th>User</th>
+                    <th>Books</th>
+                    <th>Quantities</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Loan Due</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = "http://localhost:3000";
+
+        async function loadAllOrders() {
+            const token = localStorage.getItem('token');
+            const res = await fetch(`${API_BASE}/api/admin/orders`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const orders = await res.json();
+
+            const tbody = document.querySelector('#ordersTable tbody');
+            tbody.innerHTML = orders.map(o => `
+                <tr>
+                    <td>#${o.order_id}</td>
+                    <td>${o.username}</td>
+                    <td>${o.books}</td>
+                    <td>${o.quantities}</td>
+                    <td>${o.order_type}</td>
+                    <td>$${o.amount}</td>
+                    <td>${o.loan_status === 'borrowed' ? new Date(o.due_date).toLocaleDateString() : '-'}</td>
+                    <td>
+                        <span class="badge bg-${o.order_status === 'pending' ? 'warning' : o.order_status === 'approved' ? 'success' : 'secondary'}">
+                            ${o.order_status}
+                        </span>
+                    </td>
+                    <td>
+                        <select onchange="updateStatus(${o.order_id}, this.value)" class="form-select form-select-sm mb-1">
+                            <option value="pending" ${o.order_status === 'pending' ? 'selected' : ''}>Pending</option>
+                            <option value="approved" ${o.order_status === 'approved' ? 'selected' : ''}>Approved</option>
+                            <option value="completed" ${o.order_status === 'completed' ? 'selected' : ''}>Completed</option>
+                            <option value="rejected" ${o.order_status === 'rejected' ? 'selected' : ''}>Rejected</option>
+                        </select>
+                        ${o.order_type === 'loan' && o.loan_status === 'borrowed'
+                    ? `<button class="btn btn-sm btn-success w-100" onclick="completeLoan(${o.order_id})">Mark as Retrieved</button>`
+                    : ''}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function updateStatus(order_id, status) {
+            const token = localStorage.getItem('token');
+            await fetch(`${API_BASE}/api/admin/orders/${order_id}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ status })
+            });
+            loadAllOrders();
+        }
+
+        async function completeLoan(order_id) {
+            const token = localStorage.getItem('token');
+            if (!confirm(`Mark order #${order_id} as retrieved by user?`)) return;
+
+            const res = await fetch(`${API_BASE}/api/admin/orders/${order_id}/complete`, {
+                method: 'PUT',
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const data = await res.json();
+            alert(data.message || data.error);
+            loadAllOrders();
+        }
+
+        window.onload = () => {
+            // Load navbar
+            fetch('navbar.html')
+                .then(r => r.text())
+                .then(html => {
+                    document.getElementById('navbar-placeholder').innerHTML = html;
+                    updateNavbarForUser();
+                });
+            loadAllOrders();
+        };
+    </script>
+</body>
+
+</html>

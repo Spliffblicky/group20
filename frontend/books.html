@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Books - Library Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</head>
+
+<body>
+    <div id="navbar-placeholder"></div>
+
+    <div class="container mt-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>All Books</h1>
+            <button id="add-book-btn" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addBookModal"
+                style="display: none;">+ Add New Book</button>
+        </div>
+
+        <div id="bookList" class="row"></div>
+    </div>
+
+    <!-- Order Modal -->
+    <div class="modal fade" id="orderModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="modalInfo"></p>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity</label>
+                        <input type="number" id="qty" class="form-control" value="1" min="1">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Order Type</label>
+                        <select id="type" class="form-select" onchange="toggleLoanDays()">
+                            <option value="buy">Buy - Own Forever</option>
+                            <option value="loan">Loan</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="loanDaysContainer" style="display:none;">
+                        <label class="form-label">Loan Duration (Days)</label>
+                        <select id="loanDays" class="form-select">
+                            <option value="5">5 Days</option>
+                            <option value="7" selected>7 Days</option>
+                            <option value="10">10 Days</option>
+                            <option value="15">15 Days</option>
+                        </select>
+                        <small class="text-muted">Penalty: 5 cedis per day per book if past due date</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="submitOrder()">Place Order</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Book Modal -->
+    <div class="modal fade" id="addBookModal" tabindex="-1">
+        <div class="modal-dialog">
+            <form id="addBookForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Book</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Book Name</label>
+                        <input type="text" name="bookname" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Author</label>
+                        <input type="text" name="author" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Price ($)</label>
+                        <input type="number" step="0.01" name="price" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Category</label>
+                        <select name="category" id="categorySelect" class="form-select" required></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity</label>
+                        <input type="number" name="quantity" class="form-control" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Book Image</label>
+                        <input type="file" name="image" class="form-control" accept="image/*" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Add Book</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = "http://localhost:3000";
+        let token = null;
+        let currentBookId = null;
+
+        async function loadBooks() {
+            const res = await fetch(`${API_BASE}/api/books`);
+            const books = await res.json();
+
+            const html = books.map(book => `
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <img src="${book.image_path ? book.image_path.replace(/\\/g, '/') : 'https://via.placeholder.com/300x200?text=No+Image'}"
+                             class="card-img-top" style="height:220px; object-fit:cover;">
+                        <div class="card-body">
+                            <h5>${book.bookname}</h5>
+                            <p class="text-muted">${book.author} • ${book.category}</p>
+                            <p class="fw-bold">$${book.price} | Stock: ${book.quantity}</p>
+                            <button onclick="showOrderModal(${book.book_id}, '${book.bookname.replace(/'/g, "\\'")}', ${book.price}, ${book.quantity})"
+        class="btn w-100"
+        style="background-color: #FFD700; color: #C2A57A; border-color: #FFD700;">
+  Buy / Loan
+</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('bookList').innerHTML = html;
+        }
+
+        function showOrderModal(bookId, bookName, price, stock) {
+            token = localStorage.getItem('token');
+            if (!token) {
+                alert("Please login first!");
+                window.location.href = 'login.html';
+                return;
+            }
+
+            currentBookId = bookId;
+            document.getElementById('modalTitle').textContent = bookName;
+            document.getElementById('modalInfo').innerHTML = `Price: <strong>$${price}</strong><br>Available Stock: <strong>${stock}</strong>`;
+            toggleLoanDays();
+
+            const modal = new bootstrap.Modal(document.getElementById('orderModal'));
+            modal.show();
+        }
+
+        function toggleLoanDays() {
+            const type = document.getElementById('type').value;
+            document.getElementById('loanDaysContainer').style.display = type === 'loan' ? 'block' : 'none';
+        }
+
+        async function submitOrder() {
+            const qty = parseInt(document.getElementById('qty').value);
+            const orderType = document.getElementById('type').value;
+            const loanDays = parseInt(document.getElementById('loanDays')?.value || 0);
+
+            const modal = bootstrap.Modal.getInstance(document.getElementById('orderModal'));
+
+            const body = { order_type: orderType, book_id: currentBookId, quantity: qty };
+            if (orderType === 'loan') body.loan_days = loanDays;
+
+            const res = await fetch(`${API_BASE}/api/orders`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                alert(data.message);
+                modal.hide();
+                loadBooks();
+            } else {
+                alert(data.error || "Failed to place order");
+            }
+        }
+
+        async function loadCategories() {
+            const res = await fetch(`${API_BASE}/api/categories`);
+            const categories = await res.json();
+            const select = document.getElementById('categorySelect');
+            select.innerHTML = categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+        }
+
+        async function handleAddBook(event) {
+            event.preventDefault();
+            const form = document.getElementById('addBookForm');
+            const formData = new FormData(form);
+
+            const res = await fetch(`${API_BASE}/api/books`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+                body: formData
+            });
+            const data = await res.json();
+            if (res.ok) {
+                alert(data.message);
+                form.reset();
+                bootstrap.Modal.getInstance(document.getElementById('addBookModal')).hide();
+                loadBooks();
+            } else {
+                alert(data.error || "Failed to add book");
+            }
+        }
+
+        window.onload = () => {
+            fetch('navbar.html')
+                .then(r => r.text())
+                .then(html => {
+                    document.getElementById('navbar-placeholder').innerHTML = html;
+                    updateNavbarForUser();
+
+                    if (localStorage.getItem('role') === 'admin') {
+                        document.getElementById('add-book-btn').style.display = 'block';
+                        loadCategories();
+                    }
+                });
+            loadBooks();
+            document.getElementById('addBookForm').addEventListener('submit', handleAddBook);
+        };
+    </script>
+</body>
+
+</html>
