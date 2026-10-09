@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Supplier Order Confirmation</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+
+<body>
+    <header>
+        <h1>Library Management · Supplier Order</h1>
+    </header>
+    <main>
+        <section class="card">
+            <h2>Order details</h2>
+            <div id="details">Loading order…</div>
+            <div id="message" aria-live="polite"></div><button id="complete" disabled>Mark supplier order
+                complete</button>
+            <p class="muted">Only click after the order is ready/delivered as agreed. This confirms supplier completion;
+                the library administrator will separately record receipt of the stock.</p>
+        </section>
+    </main>
+    <script>
+        const q = new URLSearchParams(location.search), id = q.get('id'), token = q.get('token'); const $ = x => document.getElementById(x); let order;
+        function show(text, error = false) { $('message').innerHTML = ''; const d = document.createElement('div'); d.className = 'message' + (error ? ' error' : ''); d.textContent = text; $('message').append(d) }
+        async function load() { if (!id || !token) { $('details').textContent = 'This supplier link is incomplete.'; return } try { const r = await fetch(`/api/supplier/orders/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`); order = await r.json(); if (!r.ok) throw new Error(order.error); $('details').innerHTML = '';[['Supplier', order.supplier_name], ['Book', order.display_book_name], ['Quantity', order.quantity], ['Unit cost', `GHS ${Number(order.unit_cost).toFixed(2)}`], ['Status', order.status]].forEach(([k, v]) => { const p = document.createElement('p'); const b = document.createElement('strong'); b.textContent = k + ': '; p.append(b, document.createTextNode(v ?? '')); $('details').append(p) }); $('complete').disabled = order.status !== 'ordered'; if (order.status !== 'ordered') show('This order is already marked ' + order.status + '.') } catch (e) { $('details').textContent = e.message } }
+        $('complete').addEventListener('click', async () => { if (!confirm('Confirm that this supplier order is complete?')) return; $('complete').disabled = true; try { const r = await fetch(`/api/supplier/orders/${encodeURIComponent(id)}/complete`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error); show(d.message); await load() } catch (e) { show(e.message, true); $('complete').disabled = false } }); load();
+    </script>
+</body>
+
+</html>

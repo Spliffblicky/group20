@@ -1,0 +1,193 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loading Book...</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f3f5;
+            color: #222;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 15px 22px;
+            background: #172b4d;
+            color: white;
+        }
+
+        header h2 {
+            margin: 0;
+            font-size: 19px;
+        }
+
+        .back-button {
+            color: white;
+            text-decoration: none;
+            background: #344968;
+            padding: 10px 14px;
+            border-radius: 6px;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 0 16px;
+        }
+
+        .book-info {
+            background: white;
+            padding: 16px 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 7px #0000000d;
+        }
+
+        .book-info h1 {
+            margin: 0 0 8px;
+            font-size: 22px;
+        }
+
+        #status {
+            color: #555;
+            font-size: 14px;
+        }
+
+        .reader-container {
+            background: white;
+            padding: 8px;
+            border-radius: 8px;
+            box-shadow: 0 2px 7px #0000000d;
+        }
+
+        iframe {
+            display: block;
+            width: 100%;
+            height: calc(100vh - 210px);
+            min-height: 500px;
+            border: none;
+        }
+
+        .error {
+            color: #b42318 !important;
+        }
+
+        @media (max-width: 600px) {
+            header {
+                padding: 12px;
+            }
+
+            header h2 {
+                font-size: 16px;
+            }
+
+            main {
+                margin-top: 12px;
+                padding: 0 8px;
+            }
+
+            iframe {
+                height: 75vh;
+                min-height: 400px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h2>Library Reader</h2>
+        <a class="back-button" href="javascript:history.back()">
+            ← Back
+        </a>
+    </header>
+
+    <main>
+        <section class="book-info">
+            <h1 id="bookTitle">Loading book...</h1>
+            <div id="status">Preparing your reading experience...</div>
+        </section>
+
+        <section class="reader-container">
+            <iframe id="pdfViewer" title="Book PDF reader" hidden>
+            </iframe>
+        </section>
+    </main>
+
+    <script>
+        const API_BASE = window.location.origin;
+
+        const params = new URLSearchParams(window.location.search);
+        const bookId = params.get('book_id');
+
+        const titleElement = document.getElementById('bookTitle');
+        const statusElement = document.getElementById('status');
+        const pdfViewer = document.getElementById('pdfViewer');
+
+        async function openBook() {
+            if (!bookId || !/^\d+$/.test(bookId)) {
+                titleElement.textContent = 'Book not selected';
+                statusElement.textContent =
+                    'Please open a book from the library catalogue.';
+                statusElement.classList.add('error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/books`);
+
+                if (!response.ok) {
+                    throw new Error('Could not load the book catalogue.');
+                }
+
+                const books = await response.json();
+
+                const book = books.find(
+                    item => String(item.book_id) === String(bookId)
+                );
+
+                if (!book) {
+                    throw new Error('This book could not be found.');
+                }
+
+                titleElement.textContent = book.bookname;
+                document.title = book.bookname;
+                statusElement.textContent =
+                    `Now reading: ${book.bookname}`;
+
+                pdfViewer.src =
+                    `${API_BASE}/api/books/${encodeURIComponent(bookId)}/read`;
+
+                pdfViewer.hidden = false;
+
+                pdfViewer.addEventListener('load', () => {
+                    statusElement.textContent =
+                        `Reading: ${book.bookname}`;
+                }, { once: true });
+
+            } catch (error) {
+                titleElement.textContent = 'Unable to open book';
+                statusElement.textContent = error.message;
+                statusElement.classList.add('error');
+            }
+        }
+
+        openBook();
+    </script>
+</body>
+
+</html>
+```

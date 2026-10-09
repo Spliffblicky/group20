@@ -129,6 +129,15 @@
         style="background-color: #FFD700; color: #C2A57A; border-color: #FFD700;">
   Buy / Loan
 </button>
+${book.readable
+                    ? `<button onclick="readBook(${book.book_id})"
+         class="btn btn-outline-primary w-100 mt-2">
+         Read Book
+       </button>`
+                    : `<button class="btn btn-outline-secondary w-100 mt-2" disabled>
+         PDF Not Available
+       </button>`
+                }
                         </div>
                     </div>
                 </div>
@@ -182,6 +191,11 @@
             } else {
                 alert(data.error || "Failed to place order");
             }
+        }
+
+        function readBook(bookId) {
+            window.location.href =
+                `reader.html?book_id=${encodeURIComponent(bookId)}`;
         }
 
         async function loadCategories() {

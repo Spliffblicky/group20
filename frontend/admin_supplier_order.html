@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Supplier Orders</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+
+<body>
+    <header>
+        <h1>Library Management · Supplier Orders</h1>
+    </header>
+    <main>
+        <section class="card">
+            <h2>Create supplier order</h2>
+            <p class="muted">Select a book already in the catalogue, or enter the title of a new book. The supplier link
+                is a secret link—share it only with the supplier.</p>
+            <form id="createForm">
+                <div class="grid">
+                    <div class="field"><label for="supplier">Supplier name</label><input id="supplier" required></div>
+                    <div class="field"><label for="bookType">Book type</label><select id="bookType">
+                            <option value="existing">Existing book</option>
+                            <option value="new">New book not in catalogue</option>
+                        </select></div>
+                    <div class="field" id="existingWrap"><label for="bookId">Existing book</label><select
+                            id="bookId"></select></div>
+                    <div class="field" id="newWrap" hidden><label for="newBookName">New book title</label><input
+                            id="newBookName"></div>
+                    <div class="field"><label for="quantity">Quantity</label><input id="quantity" type="number" min="1"
+                            step="1" required></div>
+                    <div class="field"><label for="unitCost">Unit cost (GHS)</label><input id="unitCost" type="number"
+                            min="0" step="0.01" required></div>
+                </div><button>Create supplier order and link</button>
+            </form>
+            <div id="createMessage" aria-live="polite"></div>
+        </section>
+        <section class="card">
+            <div class="right"><button class="secondary" id="refresh">Refresh orders</button></div>
+            <h2>Supplier order status</h2>
+            <div id="orders" class="table-wrap">Loading…</div>
+        </section>
+    </main>
+    <dialog id="newBookDialog">
+        <form id="newBookForm" enctype="multipart/form-data">
+            <h2>Register new book and receive stock</h2>
+            <p class="muted">Stock quantity is set from the supplier order. Selling price below is the price customers
+                pay, not supplier unit cost.</p><input type="hidden" id="receiveOrderId">
+            <div class="field"><label for="receiveBookName">Book title</label><input id="receiveBookName"
+                    name="bookname" required></div>
+            <div class="grid">
+                <div class="field"><label for="author">Author</label><input id="author" name="author" required></div>
+                <div class="field"><label for="category">Category</label><select id="category" name="category"
+                        required></select></div>
+                <div class="field"><label for="price">Selling price (GHS)</label><input id="price" name="price"
+                        type="number" min="0" step="0.01" required></div>
+                <div class="field"><label>Received quantity</label><input id="receivedQuantity" disabled></div>
+            </div>
+            <div class="field"><label for="cover">Cover image (optional)</label><input id="cover" name="image"
+                    type="file" accept="image/*"></div>
+            <div class="field"><label for="pdf">Book PDF (optional)</label><input id="pdf" type="file"
+                    accept="application/pdf"></div>
+            <div class="right"><button type="button" class="secondary" id="cancelDialog">Cancel</button><button
+                    type="submit">Register book and receive</button></div>
+            <div id="receiveMessage" aria-live="polite"></div>
+        </form>
+    </dialog>
+    <script>
+        const API = ''; const token = localStorage.getItem('token'); const headers = () => ({ 'Authorization': `Bearer ${token}` }); const $ = id => document.getElementById(id); let supplierOrders = [];
+        function message(el, text, error = false) { el.innerHTML = ''; const d = document.createElement('div'); d.className = 'message' + (error ? ' error' : ''); d.textContent = text; el.appendChild(d) }
+        async function api(url, options = {}) { if (!token) throw new Error('Please log in as an administrator first (missing localStorage token).'); const r = await fetch(API + url, { ...options, headers: { ...headers(), ...(options.headers || {}) } }); const data = await r.json().catch(() => ({ error: 'Unexpected server response' })); if (!r.ok) throw new Error(data.error || 'Request failed'); return data }
+        function toggleType() { const isNew = $('bookType').value === 'new'; $('existingWrap').hidden = isNew; $('newWrap').hidden = !isNew; $('bookId').required = !isNew; $('newBookName').required = isNew }
+        $('bookType').addEventListener('change', toggleType); $('refresh').addEventListener('click', loadOrders); $('cancelDialog').addEventListener('click', () => $('newBookDialog').close());
+        async function loadBooks() { const books = await api('/api/books'); $('bookId').innerHTML = ''; books.forEach(b => { const o = document.createElement('option'); o.value = b.book_id; o.textContent = `${b.bookname} — ${b.author || 'Unknown author'} (stock: ${b.quantity})`; $('bookId').appendChild(o) }); const cats = await api('/api/categories'); $('category').innerHTML = ''; cats.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; $('category').appendChild(o) }) }
+        $('createForm').addEventListener('submit', async e => { e.preventDefault(); const isNew = $('bookType').value === 'new'; const body = { supplier_name: $('supplier').value.trim(), quantity: Number($('quantity').value), unit_cost: Number($('unitCost').value) }; if (isNew) body.new_book_name = $('newBookName').value.trim(); else body.book_id = Number($('bookId').value); try { const d = await api('/api/admin/supplier-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); $('createMessage').innerHTML = ''; const box = document.createElement('div'); box.className = 'message'; box.append('Created. Supplier link: '); const a = document.createElement('a'); a.href = d.supplier_url; a.textContent = d.supplier_url; a.target = '_blank'; a.rel = 'noopener'; box.append(a); const copy = document.createElement('button'); copy.className = 'secondary'; copy.textContent = 'Copy link'; copy.onclick = () => navigator.clipboard.writeText(d.supplier_url); box.append(copy); $('createMessage').append(box); e.target.reset(); toggleType(); await loadOrders() } catch (err) { message($('createMessage'), err.message, true) } });
+        function actionCell(o) { const wrap = document.createElement('div'); wrap.className = 'actions'; if (o.status === 'ordered') { wrap.textContent = 'Waiting for supplier' } else if (o.status === 'supplier_completed' && o.book_id) { const b = document.createElement('button'); b.textContent = 'Receive stock'; b.onclick = () => receiveExisting(o.supplier_order_id); wrap.append(b) } else if (o.status === 'supplier_completed' && !o.book_id) { const b = document.createElement('button'); b.textContent = 'Register new book'; b.onclick = () => openNewBook(o); wrap.append(b) } else { const s = document.createElement('span'); s.className = 'status received'; s.textContent = 'Received'; wrap.append(s) } return wrap }
+        async function loadOrders() { try { supplierOrders = await api('/api/admin/supplier-orders'); const host = $('orders'); host.innerHTML = ''; if (!supplierOrders.length) { host.textContent = 'No supplier orders yet.'; return } const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>#</th><th>Supplier</th><th>Book</th><th>Qty</th><th>Unit cost</th><th>Status</th><th>Action</th></tr></thead>'; const body = document.createElement('tbody'); supplierOrders.forEach(o => { const tr = document.createElement('tr'); const vals = [o.supplier_order_id, o.supplier_name, o.display_book_name, o.quantity, `GHS ${Number(o.unit_cost).toFixed(2)}`]; vals.forEach(v => { const td = document.createElement('td'); td.textContent = v ?? ''; tr.append(td) }); const st = document.createElement('td'); const badge = document.createElement('span'); badge.className = 'status ' + o.status; badge.textContent = o.status; st.append(badge); tr.append(st); const act = document.createElement('td'); act.append(actionCell(o)); tr.append(act); body.append(tr) }); table.append(body); host.append(table) } catch (err) { $('orders').textContent = err.message } }
+        async function receiveExisting(id) { if (!confirm('Receive this order and add its quantity to the existing book stock?')) return; try { await api(`/api/admin/supplier-orders/${id}/receive-existing`, { method: 'PUT' }); await loadOrders(); alert('Stock received and updated.') } catch (e) { alert(e.message) } }
+        function openNewBook(o) { $('receiveOrderId').value = o.supplier_order_id; $('receiveBookName').value = o.new_book_name; $('receiveBookName').readOnly = true; $('receivedQuantity').value = o.quantity; $('receiveMessage').innerHTML = ''; $('cover').value = ''; $('pdf').value = ''; $('newBookDialog').showModal() }
+        $('newBookForm').addEventListener('submit', async e => { e.preventDefault(); const id = $('receiveOrderId').value; const fd = new FormData(); fd.append('bookname', $('receiveBookName').value); fd.append('author', $('author').value); fd.append('category', $('category').value); fd.append('price', $('price').value); if ($('cover').files[0]) fd.append('image', $('cover').files[0]); try { const result = await api(`/api/admin/supplier-orders/${id}/receive-new-book`, { method: 'POST', body: fd }); if ($('pdf').files[0]) { const pdf = new FormData(); pdf.append('bookPdf', $('pdf').files[0]); await api(`/api/books/${result.book_id}/pdf`, { method: 'POST', body: pdf }) } $('newBookDialog').close(); await loadOrders(); alert($('pdf').files[0] ? 'Book registered, stock received and PDF uploaded.' : 'Book registered and stock received.') } catch (err) { message($('receiveMessage'), err.message, true) } });
+        toggleType(); Promise.all([loadBooks(), loadOrders()]).catch(e => message($('createMessage'), e.message, true));
+    </script>
+</body>
+
+</html>

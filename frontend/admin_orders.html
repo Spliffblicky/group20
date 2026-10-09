@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Customer Orders</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+
+<body>
+    <header>
+        <h1>Library Management · Customer Orders</h1>
+    </header>
+    <main>
+        <section class="card">
+            <div class="right"><button class="secondary" onclick="loadOrders()">Refresh</button></div>
+            <h2>Orders</h2>
+            <p class="muted">Mark a pending order ready. The customer must then confirm completion from their orders
+                page.</p>
+            <div id="orders" class="table-wrap">Loading…</div>
+        </section>
+    </main>
+    <script>
+        const token = localStorage.getItem('token'), $ = id => document.getElementById(id); async function api(url, opt = {}) { if (!token) throw Error('Please log in as admin first.'); const r = await fetch(url, { ...opt, headers: { Authorization: `Bearer ${token}`, ...(opt.headers || {}) } }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || 'Request failed'); return d }
+        async function loadOrders() { try { const data = await api('/api/admin/orders'); $('orders').innerHTML = ''; if (!data.length) { $('orders').textContent = 'No orders.'; return } const t = document.createElement('table'); t.innerHTML = '<thead><tr><th>Order</th><th>Customer</th><th>Books</th><th>Type</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>'; const b = document.createElement('tbody'); data.forEach(o => { const tr = document.createElement('tr');[o.order_id, o.username, o.books, o.order_type, `GHS ${Number(o.amount).toFixed(2)}`].forEach(v => { const td = document.createElement('td'); td.textContent = v ?? ''; tr.append(td) }); const s = document.createElement('td'); const badge = document.createElement('span'); badge.className = 'status ' + o.order_status; badge.textContent = o.order_status; s.append(badge); tr.append(s); const a = document.createElement('td'); if (o.order_status === 'pending') { const btn = document.createElement('button'); btn.textContent = 'Mark ready'; btn.onclick = () => ready(o.order_id); a.append(btn) } else if (o.order_status === 'ready_for_user') a.textContent = 'Waiting for customer'; else a.textContent = o.order_status === 'completed' ? 'Completed' : '—'; tr.append(a); b.append(tr) }); t.append(b); $('orders').append(t) } catch (e) { $('orders').textContent = e.message } }
+        async function ready(id) { try { await api(`/api/admin/orders/${id}/ready`, { method: 'PUT' }); await loadOrders() } catch (e) { alert(e.message) } } loadOrders();
+    </script>
+</body>
+
+</html>

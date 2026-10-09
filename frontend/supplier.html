@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supplier Dashboard | Library Management</title>
+
+    <link rel="stylesheet" href="common.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #f4f7f5;
+            color: #25352b;
+            font-family: Arial, sans-serif;
+        }
+
+        .supplier-header {
+            background: #174d35;
+            color: white;
+            padding: 24px 5%;
+        }
+
+        .supplier-header h1 {
+            margin: 0 0 8px;
+        }
+
+        .supplier-header p {
+            margin: 0;
+            color: #d6e8dc;
+        }
+
+        .navbar {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            padding: 15px 5%;
+            background: white;
+            box-shadow: 0 2px 8px #0000000d;
+        }
+
+        .navbar a {
+            color: #174d35;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .navbar button {
+            margin-left: auto;
+            border: 0;
+            border-radius: 6px;
+            background: #b42318;
+            color: white;
+            padding: 10px 15px;
+            cursor: pointer;
+        }
+
+        .container {
+            max-width: 1150px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .welcome-card,
+        .orders-card {
+            background: white;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 22px;
+            box-shadow: 0 3px 12px #0000000b;
+        }
+
+        .welcome-card h2,
+        .orders-card h2 {
+            margin-top: 0;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat {
+            background: #edf6ef;
+            border-left: 4px solid #238451;
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .stat span {
+            display: block;
+            color: #52645a;
+            margin-bottom: 8px;
+        }
+
+        .stat strong {
+            font-size: 25px;
+            color: #174d35;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .toolbar input,
+        .toolbar select {
+            min-width: 180px;
+            padding: 10px;
+            border: 1px solid #ccd5ce;
+            border-radius: 6px;
+            background: white;
+        }
+
+        .refresh-btn,
+        .complete-btn {
+            background: #18794e;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .complete-btn:disabled {
+            background: #9aa79e;
+            cursor: not-allowed;
+        }
+
+        .message {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .message.error {
+            display: block;
+            background: #fde8e7;
+            color: #9b1c1c;
+        }
+
+        .message.success {
+            display: block;
+            background: #e3f5e9;
+            color: #17653c;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 750px;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 13px 12px;
+            border-bottom: 1px solid #e8ede9;
+        }
+
+        th {
+            background: #f2f7f3;
+            color: #174d35;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: capitalize;
+        }
+
+        .status-ordered {
+            background: #fff0cf;
+            color: #865a00;
+        }
+
+        .status-supplier_completed {
+            background: #dceeff;
+            color: #155b91;
+        }
+
+        .status-received {
+            background: #dff5e6;
+            color: #17653c;
+        }
+
+        .status-cancelled {
+            background: #fde8e7;
+            color: #9b1c1c;
+        }
+
+        .empty {
+            padding: 25px;
+            text-align: center;
+            color: #66756b;
+        }
+
+        footer {
+            padding: 25px;
+            text-align: center;
+            color: #6a786f;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 0 12px;
+                margin-top: 18px;
+            }
+
+            .welcome-card,
+            .orders-card {
+                padding: 16px;
+            }
+
+            .supplier-header {
+                padding: 20px;
+            }
+
+            .navbar {
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <a href="index.html">Home</a>
+        <a href="books.html">Books</a>
+        <a href="supplier.html">Supplier Dashboard</a>
+
+        <span id="username-display"></span>
+
+        <button type="button" onclick="logout()" id="logout-nav">
+            Logout
+        </button>
+    </nav>
+
+    <header class="supplier-header">
+        <h1>Supplier Dashboard</h1>
+        <p>View your book supply orders and confirm when deliveries are complete.</p>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome-card">
+            <h2>Welcome, <span id="supplier-name">Supplier</span></h2>
+            <p>
+                Review your assigned orders below. When you have supplied the
+                requested books, mark the order as completed. The administrator
+                will then be able to record receipt of the books.
+            </p>
+
+            <div class="stats">
+                <div class="stat">
+                    <span>Total orders</span>
+                    <strong id="total-orders">0</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Awaiting supply</span>
+                    <strong id="pending-orders">0</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Completed by you</span>
+                    <strong id="completed-orders">0</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="orders-card">
+            <h2>My Supply Orders</h2>
+
+            <div id="message" class="message"></div>
+
+            <div class="toolbar">
+                <input type="search" id="search-orders" placeholder="Search by order, book or supplier..."
+                    aria-label="Search orders">
+
+                <select id="status-filter" aria-label="Filter by status">
+                    <option value="all">All statuses</option>
+                    <option value="ordered">Awaiting supply</option>
+                    <option value="supplier_completed">Completed by supplier</option>
+                    <option value="received">Received by administrator</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+
+                <button class="refresh-btn" id="refresh-btn" type="button">
+                    Refresh orders
+                </button>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Book</th>
+                            <th>Quantity</th>
+                            <th>Unit Cost</th>
+                            <th>Total Cost</th>
+                            <th>Date Ordered</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="orders-body">
+                        <tr>
+                            <td colspan="8" class="empty">
+                                Loading supply orders...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        Library Management System &copy; <span id="year"></span>
+    </footer>
+
+    <script src="auth.js"></script>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+
+        const ordersBody = document.getElementById('orders-body');
+        const messageBox = document.getElementById('message');
+
+        let supplierOrders = [];
+
+        document.getElementById('year').textContent =
+            new Date().getFullYear();
+
+        // This page is only for logged-in suppliers.
+        const activeUser = getActiveUser();
+
+        if (!activeUser) {
+            window.location.replace('login.html');
+        } else if (activeUser.role !== 'supplier') {
+            alert('This page is for supplier accounts only.');
+            window.location.replace('index.html');
+        } else {
+            document.getElementById('supplier-name').textContent =
+                activeUser.username;
+
+            document.getElementById('username-display').textContent =
+                activeUser.username;
+
+            loadSupplierOrders();
+        }
+
+        function showMessage(text, type = 'error') {
+            messageBox.textContent = text;
+            messageBox.className = 'message ' + type;
+        }
+
+        function clearMessage() {
+            messageBox.textContent = '';
+            messageBox.className = 'message';
+        }
+
+        function escapeHTML(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function formatMoney(value) {
+            return Number(value || 0).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatDate(value) {
+            if (!value) return '—';
+
+            const date = new Date(value);
+
+            if (Number.isNaN(date.getTime())) {
+                return String(value);
+            }
+
+            return date.toLocaleDateString();
+        }
+
+        function normalizeOrders(data) {
+            // Supports either a raw array or an object containing orders.
+            if (Array.isArray(data)) return data;
+            if (data && Array.isArray(data.orders)) return data.orders;
+            if (data && Array.isArray(data.supplierOrders)) {
+                return data.supplierOrders;
+            }
+            return null;
+        }
+
+        async function loadSupplierOrders() {
+            clearMessage();
+
+            ordersBody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="empty">Loading orders...</td>
+                </tr>
+            `;
+
+            try {
+                const response = await fetchWithAuth(
+                    `${API_BASE}/api/supplier/orders`
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message ||
+                        data.error ||
+                        'Could not load supplier orders.'
+                    );
+                }
+
+                const orders = normalizeOrders(data);
+
+                if (!orders) {
+                    throw new Error(
+                        'The supplier orders API returned an unexpected response.'
+                    );
+                }
+
+                supplierOrders = orders;
+                updateStatistics();
+                renderOrders();
+
+            } catch (error) {
+                console.error('Supplier orders error:', error);
+
+                ordersBody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="empty">
+                            Could not load orders. Check the backend API.
+                        </td>
+                    </tr>
+                `;
+
+                showMessage(error.message);
+            }
+        }
+
+        function getOrderStatus(order) {
+            return String(order.status || 'ordered').toLowerCase();
+        }
+
+        function getBookName(order) {
+            return order.bookname ||
+                order.book_name ||
+                order.new_book_name ||
+                'Book details unavailable';
+        }
+
+        function getOrderId(order) {
+            return order.supplier_order_id ?? order.id;
+        }
+
+        function updateStatistics() {
+            document.getElementById('total-orders').textContent =
+                supplierOrders.length;
+
+            document.getElementById('pending-orders').textContent =
+                supplierOrders.filter(order =>
+                    getOrderStatus(order) === 'ordered'
+                ).length;
+
+            document.getElementById('completed-orders').textContent =
+                supplierOrders.filter(order =>
+                    ['supplier_completed', 'received'].includes(
+                        getOrderStatus(order)
+                    )
+                ).length;
+        }
+
+        function renderOrders() {
+            const search = document.getElementById('search-orders')
+                .value.trim().toLowerCase();
+
+            const statusFilter = document.getElementById('status-filter')
+                .value;
+
+            const filteredOrders = supplierOrders.filter(order => {
+                const status = getOrderStatus(order);
+
+                const searchableText = [
+                    getOrderId(order),
+                    getBookName(order),
+                    order.supplier_name,
+                    order.status
+                ].join(' ').toLowerCase();
+
+                return (
+                    (statusFilter === 'all' || status === statusFilter) &&
+                    searchableText.includes(search)
+                );
+            });
+
+            if (filteredOrders.length === 0) {
+                ordersBody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="empty">
+                            No matching supply orders found.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            ordersBody.innerHTML = filteredOrders.map(order => {
+                const status = getOrderStatus(order);
+                const id = getOrderId(order);
+                const quantity = Number(order.quantity || 0);
+                const unitCost = Number(order.unit_cost || 0);
+                const total = quantity * unitCost;
+
+                const canComplete = status === 'ordered';
+
+                const action = canComplete
+                    ? `<button
+                            class="complete-btn"
+                            type="button"
+                            data-complete-id="${escapeHTML(id)}">
+                            Mark completed
+                       </button>`
+                    : status === 'supplier_completed'
+                        ? 'Awaiting admin receipt'
+                        : status === 'received'
+                            ? 'Received'
+                            : status === 'cancelled'
+                                ? 'Cancelled'
+                                : 'No action';
+
+                return `
+                    <tr>
+                        <td>#${escapeHTML(id)}</td>
+                        <td>${escapeHTML(getBookName(order))}</td>
+                        <td>${escapeHTML(quantity)}</td>
+                        <td>${formatMoney(unitCost)}</td>
+                        <td>${formatMoney(total)}</td>
+                        <td>${escapeHTML(formatDate(order.created_at))}</td>
+                        <td>
+                            <span class="status status-${escapeHTML(status)}">
+                                ${escapeHTML(status.replaceAll('_', ' '))}
+                            </span>
+                        </td>
+                        <td>${action}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Event delegation for order completion buttons.
+        ordersBody.addEventListener('click', async event => {
+            const button = event.target.closest('[data-complete-id]');
+
+            if (!button) return;
+
+            const orderId = button.dataset.completeId;
+
+            if (!confirm(
+                `Confirm that you have supplied all books for order #${orderId}?`
+            )) {
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = 'Submitting...';
+
+            try {
+                const response = await fetchWithAuth(
+                    `${API_BASE}/api/supplier/orders/${encodeURIComponent(orderId)}/complete`,
+                    { method: 'PUT' }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message ||
+                        data.error ||
+                        'Could not complete the order.'
+                    );
+                }
+
+                showMessage(
+                    'Order marked as completed. The administrator can now record receipt.',
+                    'success'
+                );
+
+                await loadSupplierOrders();
+
+            } catch (error) {
+                showMessage(error.message);
+                button.disabled = false;
+                button.textContent = 'Mark completed';
+            }
+        });
+
+        document.getElementById('refresh-btn')
+            .addEventListener('click', loadSupplierOrders);
+
+        document.getElementById('search-orders')
+            .addEventListener('input', renderOrders);
+
+        document.getElementById('status-filter')
+            .addEventListener('change', renderOrders);
+    </script>
+
+</body>
+
+</html>

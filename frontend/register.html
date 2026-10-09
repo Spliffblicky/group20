@@ -83,64 +83,180 @@
 
         // Load shared navbar
         window.onload = () => {
+
             fetch('navbar.html')
                 .then(response => response.text())
                 .then(data => {
-                    document.getElementById('navbar-placeholder').innerHTML = data;
-                    updateNavbarForUser();
+
+                    document.getElementById(
+                        'navbar-placeholder'
+                    ).innerHTML = data;
+
+                    if (typeof updateNavbarForUser === 'function') {
+                        updateNavbarForUser();
+                    }
+
                 })
-                .catch(err => console.error('Failed to load navbar:', err));
+                .catch(err =>
+                    console.error(
+                        'Failed to load navbar:',
+                        err
+                    )
+                );
         };
 
-        // Handle Registration Form Submission
-        document.getElementById('registerForm').addEventListener('submit', async function (e) {
-            e.preventDefault();
 
-            const messageDiv = document.getElementById('message');
-            messageDiv.innerHTML = '';
+        // Registration
+        document
+            .getElementById('registerForm')
+            .addEventListener(
+                'submit',
+                async function (e) {
 
-            const formData = {
-                username: document.getElementById('username').value.trim(),
-                email: document.getElementById('email').value.trim(),
-                phone: document.getElementById('phone').value.trim(),
-                password: document.getElementById('password').value,
-                role: document.getElementById('role').value // send user-selected role
-            };
+                    e.preventDefault();
 
-            // Basic validation
-            if (!formData.username || !formData.email || !formData.password) {
-                messageDiv.innerHTML = `<div class="alert alert-danger">Please fill all required fields.</div>`;
-                return;
-            }
+                    const messageDiv =
+                        document.getElementById('message');
 
-            try {
-                const response = await fetch(`${API_BASE}/api/register`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(formData)
-                });
+                    messageDiv.innerHTML = '';
 
-                const data = await response.json();
+                    const formData = {
 
-                if (response.ok) {
-                    // ✅ AUTO LOGIN AFTER REGISTRATION
-                    localStorage.setItem('token', data.token);
-                    localStorage.setItem('username', data.username);
-                    localStorage.setItem('role', data.role);
+                        username:
+                            document
+                                .getElementById('username')
+                                .value
+                                .trim(),
 
-                    messageDiv.innerHTML = `<div class="alert alert-success">Registration successful! Redirecting...</div>`;
+                        email:
+                            document
+                                .getElementById('email')
+                                .value
+                                .trim(),
 
-                    setTimeout(() => {
-                        window.location.href = 'index.html';
-                    }, 1000);
-                } else {
-                    messageDiv.innerHTML = `<div class="alert alert-danger">${data.error || 'Registration failed.'}</div>`;
+                        phone:
+                            document
+                                .getElementById('phone')
+                                .value
+                                .trim(),
+
+                        password:
+                            document
+                                .getElementById('password')
+                                .value,
+
+                        role:
+                            document
+                                .getElementById('role')
+                                .value
+                    };
+
+
+                    // Basic validation
+                    if (
+                        !formData.username ||
+                        !formData.email ||
+                        !formData.password
+                    ) {
+
+                        messageDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            Please fill all required fields.
+                        </div>
+                    `;
+
+                        return;
+                    }
+
+
+                    try {
+
+                        const response =
+                            await fetch(
+                                `${API_BASE}/api/register`,
+                                {
+                                    method: 'POST',
+
+                                    headers: {
+                                        'Content-Type':
+                                            'application/json'
+                                    },
+
+                                    body:
+                                        JSON.stringify(
+                                            formData
+                                        )
+                                }
+                            );
+
+
+                        const data =
+                            await response.json();
+
+
+                        if (response.ok) {
+
+                            /*
+                             * DO NOT save a token here.
+                             *
+                             * The user must verify
+                             * their email first.
+                             */
+
+                            localStorage.removeItem('token');
+                            localStorage.removeItem('username');
+                            localStorage.removeItem('role');
+
+                            // Remember email temporarily
+                            sessionStorage.setItem(
+                                'verificationEmail',
+                                data.email
+                            );
+
+                            messageDiv.innerHTML = `
+                            <div class="alert alert-success">
+                                Registration successful!
+                                A verification code has been
+                                sent to your email.
+                                Redirecting...
+                            </div>
+                        `;
+
+                            setTimeout(() => {
+
+                                window.location.href =
+                                    `verify.html?email=${encodeURIComponent(
+                                        data.email
+                                    )}`;
+
+                            }, 1200);
+
+                        } else {
+
+                            messageDiv.innerHTML = `
+                            <div class="alert alert-danger">
+                                ${data.error ||
+                                'Registration failed.'}
+                            </div>
+                        `;
+                        }
+
+                    } catch (error) {
+
+                        console.error(
+                            'Registration error:',
+                            error
+                        );
+
+                        messageDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            Server error.
+                            Please try again later.
+                        </div>
+                    `;
+                    }
                 }
-            } catch (error) {
-                messageDiv.innerHTML = `<div class="alert alert-danger">Server error. Please try again later.</div>`;
-                console.error(error);
-            }
-        });
+            );
     </script>
 </body>
 
